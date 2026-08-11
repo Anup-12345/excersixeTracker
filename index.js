@@ -7,23 +7,16 @@ const mongoose = require("mongoose");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// =========================
 // Middleware
-// =========================
-
 app.use(cors());
-
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
 app.use("/public", express.static(`${process.cwd()}/public`));
 
-// =========================
-// MongoDB Connection
-// =========================
-
+// MongoDB connection
 if (!process.env.MONGO_URI) {
-  console.error("ERROR: MONGO_URI is not defined in .env");
+  console.error("ERROR: MONGO_URI is not defined");
 } else {
   mongoose
     .connect(process.env.MONGO_URI)
@@ -35,10 +28,7 @@ if (!process.env.MONGO_URI) {
     });
 }
 
-// =========================
-// User Schema
-// =========================
-
+// User schema
 const userSchema = new mongoose.Schema({
   username: {
     type: String,
@@ -50,10 +40,7 @@ const userSchema = new mongoose.Schema({
 
 const User = mongoose.model("User", userSchema);
 
-// =========================
-// Exercise Schema
-// =========================
-
+// Exercise schema
 const exerciseSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -80,19 +67,12 @@ const exerciseSchema = new mongoose.Schema({
 
 const Exercise = mongoose.model("Exercise", exerciseSchema);
 
-// =========================
-// Home Page
-// =========================
-
+// Home page
 app.get("/", (req, res) => {
   res.sendFile(`${process.cwd()}/views/index.html`);
 });
 
-// =========================
-// Create User
-// POST /api/users
-// =========================
-
+// Create user
 app.post("/api/users", async (req, res) => {
   try {
     const username = req.body.username;
@@ -103,7 +83,6 @@ app.post("/api/users", async (req, res) => {
       });
     }
 
-    // Check if username already exists
     const existingUser = await User.findOne({ username });
 
     if (existingUser) {
@@ -113,9 +92,8 @@ app.post("/api/users", async (req, res) => {
       });
     }
 
-    // Create new user
     const user = new User({
-      username
+      username: username
     });
 
     const savedUser = await user.save();
@@ -133,11 +111,7 @@ app.post("/api/users", async (req, res) => {
   }
 });
 
-// =========================
-// Get All Users
-// GET /api/users
-// =========================
-
+// Get all users
 app.get("/api/users", async (req, res) => {
   try {
     const users = await User.find();
@@ -157,16 +131,11 @@ app.get("/api/users", async (req, res) => {
   }
 });
 
-// =========================
-// Add Exercise
-// POST /api/users/:_id/exercises
-// =========================
-
+// Add exercise
 app.post("/api/users/:_id/exercises", async (req, res) => {
   try {
     const userId = req.params._id;
 
-    // Find user
     const user = await User.findById(userId);
 
     if (!user) {
@@ -178,21 +147,18 @@ app.post("/api/users/:_id/exercises", async (req, res) => {
     const description = req.body.description;
     const duration = Number(req.body.duration);
 
-    // Validate description
     if (!description) {
       return res.status(400).json({
         error: "Description is required"
       });
     }
 
-    // Validate duration
-    if (isNaN(duration) || duration <= 0) {
+    if (isNaN(duration)) {
       return res.status(400).json({
-        error: "Duration must be a positive number"
+        error: "Duration must be a number"
       });
     }
 
-    // Date
     let exerciseDate;
 
     if (req.body.date) {
@@ -207,7 +173,6 @@ app.post("/api/users/:_id/exercises", async (req, res) => {
       exerciseDate = new Date();
     }
 
-    // Create exercise
     const exercise = new Exercise({
       userId: user._id,
       description: description,
@@ -217,7 +182,6 @@ app.post("/api/users/:_id/exercises", async (req, res) => {
 
     const savedExercise = await exercise.save();
 
-    // FCC expected response
     return res.json({
       username: user.username,
       description: savedExercise.description,
@@ -228,7 +192,6 @@ app.post("/api/users/:_id/exercises", async (req, res) => {
   } catch (error) {
     console.error("Add exercise error:", error);
 
-    // Invalid MongoDB ObjectId
     if (error instanceof mongoose.Error.CastError) {
       return res.status(404).json({
         error: "User not found"
@@ -241,16 +204,11 @@ app.post("/api/users/:_id/exercises", async (req, res) => {
   }
 });
 
-// =========================
-// Get Exercise Log
-// GET /api/users/:_id/logs
-// =========================
-
+// Get exercise log
 app.get("/api/users/:_id/logs", async (req, res) => {
   try {
     const userId = req.params._id;
 
-    // Find user
     const user = await User.findById(userId);
 
     if (!user) {
@@ -259,15 +217,11 @@ app.get("/api/users/:_id/logs", async (req, res) => {
       });
     }
 
-    // Base query
     const query = {
       userId: user._id
     };
 
-    // =========================
     // From date
-    // =========================
-
     if (req.query.from) {
       const fromDate = new Date(req.query.from);
 
@@ -278,10 +232,7 @@ app.get("/api/users/:_id/logs", async (req, res) => {
       }
     }
 
-    // =========================
     // To date
-    // =========================
-
     if (req.query.to) {
       const toDate = new Date(req.query.to);
 
@@ -296,16 +247,9 @@ app.get("/api/users/:_id/logs", async (req, res) => {
       }
     }
 
-    // =========================
-    // Find exercises
-    // =========================
-
     let exerciseQuery = Exercise.find(query);
 
-    // =========================
     // Limit
-    // =========================
-
     if (req.query.limit) {
       const limit = Number(req.query.limit);
 
@@ -316,19 +260,11 @@ app.get("/api/users/:_id/logs", async (req, res) => {
 
     const exercises = await exerciseQuery;
 
-    // =========================
-    // Format log
-    // =========================
-
     const log = exercises.map((exercise) => ({
       description: exercise.description,
       duration: exercise.duration,
       date: exercise.date.toDateString()
     }));
-
-    // =========================
-    // FCC expected response
-    // =========================
 
     return res.json({
       username: user.username,
@@ -351,10 +287,7 @@ app.get("/api/users/:_id/logs", async (req, res) => {
   }
 });
 
-// =========================
-// Start Server
-// =========================
-
+// Start server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
